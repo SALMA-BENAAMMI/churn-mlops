@@ -44,7 +44,7 @@ def generate(n: int, seed: int, drift: float = 0.0) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--n", type=int, default=5000)
     p.add_argument("--seed", type=int, default=42)
