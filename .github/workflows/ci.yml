@@ -12,7 +12,7 @@ permissions:
 jobs:
 
   modele-api:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Recuperation du code
@@ -21,7 +21,7 @@ jobs:
       - name: Installation de Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.14.4'
+          python-version: '3.14'
 
       - name: Installation des dependances
         run: |
