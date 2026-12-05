@@ -113,6 +113,7 @@ jobs:
 
 
   
+  
   dags-airflow:
     runs-on: ubuntu-24.04
 
@@ -141,21 +142,35 @@ jobs:
           airflow db migrate
 
           airflow dags list-import-errors --local --output json > errors.json
-          cat errors.json
-
           airflow dags list --local --output json > dags.json
+
+          cat errors.json
           cat dags.json
 
           python - <<'PY'
           import json
+          from pathlib import Path
 
-          with open("errors.json") as f:
-              errors = json.load(f)
+          def lire_json(fichier):
+              resultats = []
 
-          assert errors == [], f"Erreurs DAGs : {errors}"
+              for ligne in Path(fichier).read_text().splitlines():
+                  try:
+                      resultat = json.loads(ligne.strip())
+                      if isinstance(resultat, list):
+                          resultats.append(resultat)
+                  except json.JSONDecodeError:
+                      continue
 
-          with open("dags.json") as f:
-              dags = json.load(f)
+              if len(resultats) != 1:
+                  raise ValueError(f"JSON absent ou ambigu : {fichier}")
+
+              return resultats[0]
+
+          errors = lire_json("errors.json")
+          dags = lire_json("dags.json")
+
+          assert not errors, f"Erreurs DAGs : {errors}"
 
           ids = {dag["dag_id"] for dag in dags}
 
@@ -165,9 +180,9 @@ jobs:
               "mlops_validation_api"
           }
 
-          print("DAGs charges :", sorted(ids))
-
           assert attendus.issubset(ids), f"DAGs manquants : {attendus - ids}"
 
+          print("DAGs charges :", sorted(ids))
+          print("Aucune erreur d'importation.")
           print("Les trois DAGs sont valides.")
           PY
