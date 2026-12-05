@@ -63,11 +63,28 @@ jobs:
         run: |
           docker build -t churn-api:1.0 .
 
+      
       - name: Test de l API Docker
         run: |
           docker run -d --name churn-ci -p 8000:8000 churn-api:1.0
 
-          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://localhost:8000/health
+          echo "Attente du demarrage de l API..."
+
+          ready=0
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 3 http://localhost:8000/health; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            docker logs churn-ci
+            exit 1
+          fi
+
+          echo "API operationnelle"
 
           curl --fail -X POST http://localhost:8000/predict \
             -H "Content-Type: application/json" \
@@ -80,6 +97,15 @@ jobs:
               "data_go_mois": 20,
               "nb_appels_service_client": 5
             }'
+
+      - name: Journaux du conteneur
+        if: failure()
+        run: docker logs churn-ci || true
+
+      - name: Arret du conteneur
+        if: always()
+        run: docker rm -f churn-ci || true
+
 
       - name: Arret du conteneur
         if: always()
