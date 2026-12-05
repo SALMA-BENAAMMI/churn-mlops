@@ -6,29 +6,3 @@
 !model/
 !model/model.joblib
 !model/version.txt
-# Environnement virtuel
-.venv/
-
-# Cache Python
-__pycache__/
-*.pyc
-.pytest_cache/
-
-# Fichiers sensibles
-.env
-.env.*
-!.env.example
-
-# Airflow
-airflow/
-*.log
-
-# MLflow
-mlflow.db
-mlflow.db-*
-mlruns/
-mlartifacts/
-
-# Modeles generes
-model/*.joblib
-model/version.txt

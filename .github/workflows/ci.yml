@@ -51,6 +51,13 @@ jobs:
       - name: Tests automatises
         run: |
           python -m pytest tests/ -v
+      
+      - name: Verification du modele exporte
+        run: |
+          ls -lh model/
+          test -s model/model.joblib
+          test -s model/version.txt
+          cat model/version.txt
 
       - name: Construction de l image Docker
         run: |
