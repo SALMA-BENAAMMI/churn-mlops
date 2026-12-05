@@ -64,3 +64,21 @@ def test_contrat_invalide(client):
     )
 
     assert response.status_code == 422
+
+def test_predict_batch(client):
+
+    response = client.post(
+        "/predict_batch",
+        json=[CLIENT_RISQUE, CLIENT_RISQUE]
+    )
+
+    assert response.status_code == 200
+
+    resultat = response.json()
+
+    assert resultat["nombre_clients"] == 2
+    assert len(resultat["predictions"]) == 2
+
+    for prediction in resultat["predictions"]:
+        assert 0 <= prediction["probabilite"] <= 1
+        assert prediction["classe"] in [0, 1]

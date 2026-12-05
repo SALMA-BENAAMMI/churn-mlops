@@ -85,3 +85,40 @@ def predict(client: Client):
         "classe": prediction,
         "version": app.state.version
     }
+
+# Prediction de plusieurs clients
+@app.post("/predict_batch")
+def predict_batch(clients: list[Client]):
+
+    if not clients:
+        return {
+            "nombre_clients": 0,
+            "version": app.state.version,
+            "predictions": []
+        }
+
+    data = pd.DataFrame([
+        client.model_dump()
+        for client in clients
+    ])
+
+    model = app.state.model
+
+    probabilites = model.predict_proba(data)[:, 1]
+    classes = model.predict(data)
+
+    resultats = []
+
+    for probabilite, classe in zip(
+        probabilites, classes
+    ):
+        resultats.append({
+            "probabilite": round(float(probabilite), 4),
+            "classe": int(classe)
+        })
+
+    return {
+        "nombre_clients": len(clients),
+        "version": app.state.version,
+        "predictions": resultats
+    }
