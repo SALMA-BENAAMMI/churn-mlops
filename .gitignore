@@ -5,3 +5,22 @@ mlruns/
 mlflow.db
 airflow/
 
+
+# Fichiers generes localement
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+airflow/
+airflow_ci/
+mlflow.db
+mlflow.db-*
+mlruns/
+mlartifacts/
+model/
+data/processed/
+data/published/
+.env
+.env.*
+!.env.example
+*.log

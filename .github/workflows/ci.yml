@@ -1,0 +1,134 @@
+
+name: CI DataOps MLOps
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  modele-api:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperation du code
+        uses: actions/checkout@v6
+
+      - name: Installation de Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14.4'
+
+      - name: Installation des dependances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generation des donnees
+        run: |
+          mkdir -p data/raw data/processed data/published model
+          python src/generate_data.py --n 7000 --seed 42 --out data/raw/clients.csv
+
+      - name: Nettoyage et validation
+        run: |
+          python src/prepare_data.py
+
+      - name: Entrainement des modeles
+        run: |
+          python src/train.py --model logistic --C 0.1
+          python src/train.py --model logistic --C 1
+          python src/train.py --model random_forest --n_estimators 200 --max_depth 6
+          python src/train.py --model random_forest --n_estimators 300
+
+      - name: Promotion et export du champion
+        run: |
+          python src/promote.py
+
+      - name: Tests automatises
+        run: |
+          python -m pytest tests/ -v
+
+      - name: Construction de l image Docker
+        run: |
+          docker build -t churn-api:1.0 .
+
+      - name: Test de l API Docker
+        run: |
+          docker run -d --name churn-ci -p 8000:8000 churn-api:1.0
+
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://localhost:8000/health
+
+          curl --fail -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{
+              "anciennete_mois": 2,
+              "contrat": "Mensuel",
+              "forfait": "Postpaye",
+              "region": "Nord",
+              "charges_mensuelles": 400,
+              "data_go_mois": 20,
+              "nb_appels_service_client": 5
+            }'
+
+      - name: Arret du conteneur
+        if: always()
+        run: docker rm -f churn-ci || true
+
+
+  dags-airflow:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperation du code
+        uses: actions/checkout@v6
+
+      - name: Installation de Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14.4'
+
+      - name: Installation des dependances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verification des DAGs
+        env:
+          AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+        run: |
+          export PYTHONPATH="$PWD"
+          export AIRFLOW_HOME="$PWD/airflow_ci"
+          export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
+
+          airflow db migrate
+
+          python - <<'PY'
+          try:
+              from airflow.dag_processing.dagbag import DagBag
+          except ImportError:
+              from airflow.models.dagbag import DagBag
+
+          dagbag = DagBag(
+              dag_folder="dags",
+              include_examples=False
+          )
+
+          print("DAGs charges :", list(dagbag.dags))
+          print("Erreurs :", dagbag.import_errors)
+
+          assert not dagbag.import_errors, dagbag.import_errors
+
+          attendus = {
+              "dataops_preparation",
+              "mlops_entrainement",
+              "mlops_validation_api"
+          }
+
+          assert attendus.issubset(dagbag.dags), "DAGs manquants"
+
+          print("Les trois DAGs sont valides.")
+          PY
